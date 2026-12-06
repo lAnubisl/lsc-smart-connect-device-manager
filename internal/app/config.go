@@ -23,6 +23,7 @@ type webConfig struct {
 	Latitude    *float64                    `json:"latitude"`
 	Longitude   *float64                    `json:"longitude"`
 	ScheduleDir string                      `json:"schedule_dir"`
+	CheckConfig bool                        `json:"-"`
 
 	location *time.Location
 }
@@ -37,6 +38,7 @@ func loadConfig(args []string) (webConfig, error) {
 	path := flags.String("config", "", "Path to the panel JSON configuration")
 	apiURL := flags.String("api-url", cfg.APIURL, "Plug API base URL")
 	port := flags.Int("port", cfg.Port, "Local web panel port")
+	checkConfig := flags.Bool("check-config", false, "Validate configuration and saved schedules, then exit without starting services")
 	if err := flags.Parse(args); err != nil {
 		return webConfig{}, err
 	}
@@ -64,6 +66,7 @@ func loadConfig(args []string) (webConfig, error) {
 	if token, ok := os.LookupEnv("PLUG_API_TOKEN"); ok {
 		cfg.APIToken = token
 	}
+	cfg.CheckConfig = *checkConfig
 	if err := validateConfig(cfg); err != nil {
 		return webConfig{}, err
 	}

@@ -39,6 +39,9 @@ func Run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if cfg.CheckConfig {
+		return nil
+	}
 	server := panel.NewServer(cfg.ListenHost, cfg.Port, handler)
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {

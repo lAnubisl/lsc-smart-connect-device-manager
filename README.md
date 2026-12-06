@@ -26,6 +26,8 @@ cp plug-web.example.json plug-web.json
 ```
 
 On Windows, build with `-o bin/plug-web.exe` and run `bin/plug-web.exe`.
+Use `-config plug-web.json -check-config` to validate configuration and saved
+schedules without starting the web server or scheduler or contacting the API.
 Start the device API separately. Set `api_url` to its HTTP(S) base URL; it can run
 on the same host or another machine. The default ports are 8080 for the API and
 8081 for this manager. No shared filesystem or Go module is required.
@@ -193,6 +195,15 @@ sudo journalctl -u plug-web -f
 The unit starts independently of `plug-api.service`, allowing a remote API.
 The manager must remain running for schedules to execute. API failures are logged;
 missed commands are not automatically replayed.
+
+### Automated deployment
+
+The [Woodpecker pipeline](.woodpecker.yaml) tests and builds an ARMv6 executable
+on pushes, pull requests, and manual runs. Successful pushes or manual runs on
+`main` deploy to the secret-configured existing installation over SSH, with
+configuration validation, backups, login-page checks, and binary rollback.
+See [deployment setup and recovery](deploy/WOODPECKER.md) for required secrets
+and CI/server prerequisites. The GitHub Unit Tests workflow runs independently.
 
 ## Migration from the combined project
 
