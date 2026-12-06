@@ -1,10 +1,10 @@
 # Woodpecker deployment
 
-This follows the device API's `.woodpecker.yaml` deployment pattern. Tests and
-the ARMv6 build run on pushes, pull requests, and manual runs. Only a successful
+This follows the device API's `.woodpecker.yaml` deployment pattern. The ARMv6
+build runs on pushes, pull requests, and manual runs. Only a successful
 **push to `main`** or a **manual run on `main`** deploys the existing manager.
-The GitHub **Unit Tests** workflow remains independent and also runs the installer
-recovery tests. Woodpecker gates deployment on its own tests and build.
+The GitHub **Unit Tests** workflow remains independent. Woodpecker builds and
+deploys without running tests.
 
 ## Required repository secrets
 
@@ -82,8 +82,7 @@ access and manual runs to trusted maintainers.
 
 ## Validation and release sequence
 
-1. Run all Go tests and the isolated installer tests, then build/checksum the
-   ARMv6 binary.
+1. Build/checksum the ARMv6 binary.
 2. Transfer the binary, checksum, installer, login URL, and service account over
    host-key-verified SSH into a root-only temporary directory.
 3. Verify architecture, checksum, service account, and the active installation.
@@ -137,18 +136,6 @@ Set `DEPLOY_HEALTH_URL` privately for manual checks. Restore config/unit or
 `state.tar` only as an intentional recovery operation with the service stopped.
 Restoring an old state snapshot can reintroduce attempt markers that predate
 later commands, so it is deliberately not part of automatic binary rollback.
-
-## Installer tests
-
-```sh
-sh deploy/test-install.sh
-```
-
-The tests use temporary paths and fake host commands, requiring neither root
-nor a running service. They cover successful deployment, both validation
-failures, checksum mismatch, wrong account/architecture, failed startup, failed
-health, and unexpected redirects, including binary rollback and preservation of
-live configuration, unit, and schedule state. Run them in a Linux/POSIX environment.
 
 References: [workflow conditions](https://woodpecker-ci.org/docs/usage/workflow-syntax),
 [secrets and event filters](https://woodpecker-ci.org/docs/usage/secrets).
