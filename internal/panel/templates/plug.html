@@ -1,0 +1,22 @@
+{{define "plug"}}
+  <h2>{{.ID}}</h2>
+  <div class="plug-controls">
+    <div class="relay">{{template "power-control" .}}</div>
+    {{template "schedule-panel" .Schedule}}
+    <details class="plug-info" name="plugs-panel-{{.ID}}">
+      <summary class="info-toggle card-toggle" aria-label="Information for {{.ID}}" title="Plug information">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 11v5m0-8h.01"/>
+        </svg>
+      </summary>
+      <div class="info-body">
+        <h3>Plug information</h3>
+        <div class="info-content" hx-get="/plugs/{{.ID}}/info" hx-trigger="plug-info-open" hx-swap="innerHTML">
+          <p class="hint">Loading plug information…</p>
+        </div>
+      </div>
+    </details>
+  </div>
+{{end}}

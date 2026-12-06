@@ -1,0 +1,15 @@
+{{define "power-control"}}
+  {{if .Message}}<p class="error">{{.Message}}</p>{{end}}
+  <form {{if .On}}hx-post="{{.PowerPath}}"{{else}}hx-get="{{.PowerPath}}"{{end}}
+        hx-target="closest .relay" hx-swap="innerHTML" hx-disabled-elt="find button">
+    {{if .On}}
+      <button id="relay-{{.ID}}" class="power-switch" type="submit" name="on" value="{{not .IsOn}}"
+              role="switch" aria-checked="{{.IsOn}}" aria-label="Power for {{.ID}}"
+              title="{{if .IsOn}}Turn off{{else}}Turn on{{end}}">
+        <span class="power-track" aria-hidden="true"></span>{{if .IsOn}}On{{else}}Off{{end}}
+      </button>
+    {{else}}
+      <button id="relay-{{.ID}}" class="power-switch" type="submit">Check status</button>
+    {{end}}
+  </form>
+{{end}}

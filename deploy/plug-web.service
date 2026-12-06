@@ -1,0 +1,23 @@
+[Unit]
+Description=LSC Smart Connect device manager and scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=plug-web
+Group=plug-web
+StateDirectory=plug-web
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/plug-web
+ExecStart=/usr/local/bin/plug-web -config /etc/plug-web/plug-web.json
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

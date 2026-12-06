@@ -1,0 +1,25 @@
+{{define "login"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Smart Device Control</title>
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main class="login">
+    <article class="login-card">
+      <h1>Smart Device Control</h1>
+      <p class="hint">Sign in to manage your devices.</p>
+      <form class="login-form" method="post" action="/login">
+        <label>Username <input name="username" autocomplete="username" maxlength="64" required></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+        {{if .}}<p class="error" role="alert">{{.}}</p>{{end}}
+        <button type="submit">Sign in</button>
+      </form>
+    </article>
+  </main>
+</body>
+</html>
+{{end}}

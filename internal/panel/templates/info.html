@@ -1,0 +1,17 @@
+{{define "plug-info"}}
+  {{range .}}
+    <section class="info-section">
+      <h4>{{.Title}}</h4>
+      {{if .Error}}
+        <p class="error" role="status">{{.Error}}</p>
+      {{else}}
+        <dl class="info-grid">
+          {{range .Fields}}
+            <div><dt class="hint">{{.Label}}</dt><dd>{{.Value}}</dd></div>
+          {{end}}
+        </dl>
+        {{if .ReceivedAt}}<p class="hint">Read at {{.ReceivedAt}}</p>{{end}}
+      {{end}}
+    </section>
+  {{end}}
+{{end}}

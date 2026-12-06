@@ -1,0 +1,77 @@
+{{define "schedule-panel"}}
+  <details class="schedule" name="{{.Kind}}-panel-{{.ID}}" hx-sync="closest details:drop">{{template "schedule" .}}</details>
+{{end}}
+
+{{define "schedule-icon"}}
+  <summary id="schedule-icon-{{.DOMID}}" class="schedule-toggle{{if .Enabled}} is-configured{{end}} card-toggle"
+           {{if .UpdateIcon}}hx-swap-oob="true"{{end}}
+           aria-label="Daily schedule for {{.ID}}, {{if .Enabled}}active{{else if .HasSchedule}}paused{{else}}none configured{{end}}"
+           title="{{if .HasSchedule}}Edit daily schedule{{else}}Set up daily schedule{{end}}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <rect x="3" y="5" width="18" height="16" rx="3"/>
+      <path d="M7 3v4m10-4v4M3 10h18"/>
+      {{if .Enabled}}<path d="m8 15 2.5 2.5L16 13"/>{{else if .HasSchedule}}<path d="M10 13v5m4-5v5"/>{{end}}
+    </svg>
+  </summary>
+{{end}}
+
+{{define "schedule"}}
+  {{template "schedule-icon" .}}
+  <div class="schedule-body">
+    <h3>Daily schedule</h3>
+    <p class="hint">Time zone: {{.Timezone}}.</p>
+    {{if .LastExecution}}<p class="hint" role="status">{{.LastExecution}}</p>{{end}}
+    {{if not .SunsetReady}}
+      <p class="hint">Set the latitude and longitude in the panel configuration to enable sunset scheduling.</p>
+    {{end}}
+    <form id="schedule-editor-{{.DOMID}}" class="schedule-editor" hx-post="/{{.Kind}}/{{.ID}}/schedule"
+          hx-target="closest details" hx-swap="innerHTML" hx-disabled-elt="find fieldset, #schedule-save-{{.DOMID}}">
+      <fieldset>
+        <div class="time-row">
+          <label class="time-field">On time <input type="time" name="on_time" value="{{.OnTime}}" {{if eq .OnMode "sunset"}}disabled{{end}}></label>
+          <label class="sunset-toggle" title="Turn on at sunset">
+            <input type="checkbox" name="at_sunset" value="true" aria-label="Turn on at sunset"
+                   {{if eq .OnMode "sunset"}}checked{{else if not .SunsetReady}}disabled{{end}}>
+            <span class="sunset-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M3 18h18M6 15a6 6 0 0 1 12 0M12 3v6m-2-2 2 2 2-2M4 9l1.5 1.5M20 9l-1.5 1.5"/>
+              </svg>
+            </span>
+          </label>
+          {{if .SunsetReady}}
+            <span class="hint sunset-note">{{if .Sunset}}Sunset today at {{.Sunset}}.{{else}}There is no sunset at this location today.{{end}}</span>
+          {{end}}
+        </div>
+        <label class="time-field">Off time <input type="time" name="off_time" value="{{.OffTime}}"></label>
+        <span class="hint">Leave the off time blank to disable automatic turn-off.</span>
+      </fieldset>
+    </form>
+    <div class="schedule-actions">
+      <button id="schedule-save-{{.DOMID}}" class="schedule-save" type="submit" form="schedule-editor-{{.DOMID}}">Save</button>
+      {{if .Complete}}<div class="schedule-activation">{{template "schedule-activation" .}}</div>{{end}}
+    </div>
+    <p class="pending" role="status">Saving…</p>
+    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    {{if .Saved}}<p role="status">Schedule saved.</p>{{end}}
+  </div>
+{{end}}
+
+{{define "schedule-activation"}}
+  {{if .Complete}}
+    <form hx-post="/{{.Kind}}/{{.ID}}/schedule/enabled" hx-target="closest .schedule-activation" hx-disabled-elt="find button">
+      <button class="power-switch" type="submit" name="enabled" value="{{not .Enabled}}"
+              role="switch" aria-checked="{{.Enabled}}" aria-label="Schedule enabled for {{.ID}}"
+              title="{{if .Enabled}}Pause schedule{{else}}Enable schedule{{end}}">
+        <span class="power-track" aria-hidden="true"></span>{{if .Enabled}}Active{{else}}Paused{{end}}
+      </button>
+    </form>
+  {{end}}
+{{end}}
+
+{{define "schedule-activation-response"}}
+  {{template "schedule-activation" .}}
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  {{template "schedule-icon" .}}
+{{end}}

@@ -1,0 +1,54 @@
+{{define "page"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false}'>
+  <title>Smart Device Control</title>
+  <script src="/htmx.min.js" defer></script>
+  <script src="/panel.js" defer></script>
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <header class="panel-header">
+      <h1>Smart Device Control</h1>
+      {{if .User}}
+        <form class="account" method="post" action="/logout">
+          <span class="hint">{{.User}}</span><button type="submit">Sign out</button>
+        </form>
+      {{end}}
+    </header>
+    {{if .PlugErr}}<p class="error">Could not load the plug list. {{.PlugErr}}</p>{{end}}
+    {{range .Plugs}}
+      <article class="plug-card" aria-live="polite">
+        <div hx-get="/plugs/{{.}}" hx-trigger="load" hx-target="closest article" hx-swap="innerHTML">
+          <h2>{{.}}</h2>
+          <p>Checking status…</p>
+        </div>
+      </article>
+    {{end}}
+    {{if .LightErr}}<p class="error">Could not load the LED strip list. {{.LightErr}}</p>{{end}}
+    {{range .Lights}}
+      <article class="light-card" aria-live="polite">
+        <h2>{{.ID}}</h2>
+        <p class="hint">LED strip</p>
+        <div class="plug-controls">
+          <div class="relay">
+            <form hx-get="{{.PowerPath}}" hx-trigger="load" hx-target="closest .relay" hx-swap="innerHTML">
+              <button class="power-switch" type="button" disabled>Checking status…</button>
+            </form>
+          </div>
+          {{template "schedule-panel" .}}
+        </div>
+      </article>
+    {{end}}
+    {{if not (or .Plugs .Lights .PlugErr .LightErr)}}
+      {{if .User}}<p>No devices are available for this account.</p>{{else}}<p>No devices are configured in the API.</p>{{end}}
+    {{end}}
+    <noscript><p class="error">Enable JavaScript to control your devices.</p></noscript>
+  </main>
+</body>
+</html>
+{{end}}
