@@ -33,6 +33,10 @@ jobs:
       - name: Run tests with coverage
         run: go test -count=1 -coverprofile=coverage.out ./...
 
+      - name: Normalize Git index for SonarCloud
+        # Keep the index compatible with SonarCloud's embedded JGit reader.
+        run: git update-index --index-version=2
+
       - name: Analyze with SonarCloud
         uses: SonarSource/sonarqube-scan-action@v8.3.0
         env:
