@@ -87,7 +87,15 @@ func TestAdminRename(t *testing.T) {
 	if !strings.Contains(viewer, "<h2>Desk fan</h2>") || strings.Contains(viewer, "Rename") {
 		t.Fatal("viewer name or permissions")
 	}
-	if !strings.Contains(request("owner", "/", "", 200), "<h2>Desk lamp</h2>") || !strings.Contains(request("owner", "/plugs/desk", "", 200), path) {
+	lights := request("owner", "/", "", 200)
+	plugs := request("owner", "/plugs/desk", "", 200)
+	for html, previous := range map[string]string{lights: "schedule-toggle", plugs: "info-toggle"} {
+		pos := strings.Index(html, "rename-toggle card-toggle")
+		if strings.Index(html, previous) < 0 || pos < strings.Index(html, previous) || strings.Contains(html, ">Rename</summary>") {
+			t.Fatalf("expected rename icon after %s", previous)
+		}
+	}
+	if !strings.Contains(lights, "<h2>Desk lamp</h2>") || !strings.Contains(plugs, path) {
 		t.Fatal("admin controls or light name")
 	}
 	request("owner", path, "name=Desk+fan&reset=yes", 303)

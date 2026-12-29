@@ -1,8 +1,16 @@
 {{define "heading"}}
   <h2>{{.Name}}</h2>
+{{end}}
+
+{{define "rename-control"}}
   {{if .Admin}}
-    <details class="rename">
-      <summary aria-label="Rename {{.Name}}">Rename</summary>
+    <details class="rename" name="{{.Kind}}-panel-{{.ID}}">
+      <summary class="rename-toggle card-toggle" aria-label="Rename {{.Name}}" title="Rename device">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M4 20l1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L9 19zM14 6l4 4"/>
+        </svg>
+      </summary>
       <form method="post" action="/{{.Kind}}/{{.ID}}/name">
         <label>Display name for {{.ID}}
           <input type="text" name="name" maxlength="64" value="{{.Name}}" autocomplete="off">
