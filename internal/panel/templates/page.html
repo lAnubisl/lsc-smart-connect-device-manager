@@ -23,8 +23,8 @@
     {{if .PlugErr}}<p class="error">Could not load the plug list. {{.PlugErr}}</p>{{end}}
     {{range .Plugs}}
       <article class="plug-card" aria-live="polite">
-        <div hx-get="/plugs/{{.}}" hx-trigger="load" hx-target="closest article" hx-swap="innerHTML">
-          <h2>{{.}}</h2>
+        <div hx-get="/plugs/{{.ID}}" hx-trigger="load" hx-target="closest article" hx-swap="innerHTML">
+          <h2>{{.Name}}</h2>
           <p>Checking status…</p>
         </div>
       </article>
@@ -32,7 +32,7 @@
     {{if .LightErr}}<p class="error">Could not load the LED strip list. {{.LightErr}}</p>{{end}}
     {{range .Lights}}
       <article class="light-card" aria-live="polite">
-        <h2>{{.ID}}</h2>
+        {{template "heading" .Heading}}
         <p class="hint">LED strip</p>
         <div class="plug-controls">
           <div class="relay">

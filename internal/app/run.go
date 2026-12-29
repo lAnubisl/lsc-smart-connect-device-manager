@@ -35,7 +35,7 @@ func Run(ctx context.Context, args []string) error {
 	service := scheduling.NewService(store, calendar, api)
 	status := &scheduling.ExecutionStatus{}
 	runner := scheduling.NewRunner(store, calendar, api, scheduleReporter{status: status})
-	handler, err := panel.New(cfg.Users, api, service, calendar, status)
+	handler, err := panel.New(cfg.Users, cfg.DeviceNames, cfg.ScheduleDir, api, service, calendar, status)
 	if err != nil {
 		return err
 	}

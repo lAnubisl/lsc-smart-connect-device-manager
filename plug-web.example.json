@@ -4,5 +4,6 @@
   "listen_host": "127.0.0.1",
   "port": 8081,
   "timezone": "UTC",
+  "device_names": {"plugs": {}, "lights": {}},
   "schedule_dir": "plug-web-schedules"
 }

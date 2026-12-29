@@ -14,6 +14,7 @@ import (
 )
 
 type webConfig struct {
+	DeviceNames panel.DeviceNames           `json:"device_names"`
 	APIURL      string                      `json:"api_url"`
 	APIToken    string                      `json:"api_token"`
 	ListenHost  string                      `json:"listen_host"`

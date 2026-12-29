@@ -1,0 +1,15 @@
+{{define "heading"}}
+  <h2>{{.Name}}</h2>
+  {{if .Admin}}
+    <details class="rename">
+      <summary aria-label="Rename {{.Name}}">Rename</summary>
+      <form method="post" action="/{{.Kind}}/{{.ID}}/name">
+        <label>Display name for {{.ID}}
+          <input type="text" name="name" maxlength="64" value="{{.Name}}" autocomplete="off">
+        </label>
+        <button type="submit">Save</button>
+        <button type="submit" name="reset" value="yes">Restore default</button>
+      </form>
+    </details>
+  {{end}}
+{{end}}

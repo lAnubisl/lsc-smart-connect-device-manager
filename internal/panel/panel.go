@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -49,7 +50,22 @@ type executionReader interface {
 	Latest(device.Ref) (scheduling.ExecutionReport, bool)
 }
 
+// DeviceNames holds local display names grouped by API collection.
+type DeviceNames struct {
+	Plugs  map[string]string `json:"plugs"`
+	Lights map[string]string `json:"lights"`
+}
+
+func displayName(names map[string]string, id string) string {
+	if name := strings.TrimSpace(names[id]); name != "" {
+		return name
+	}
+	return id
+}
+
 type web struct {
+	overrides  *nameStore
+	names      DeviceNames
 	api        deviceAPI
 	schedules  scheduleService
 	calendar   scheduleCalendar
@@ -58,15 +74,20 @@ type web struct {
 }
 
 // New constructs the panel using dependencies supplied by the application.
-func New(users map[string]UserConfig, api deviceAPI, schedules scheduleService, calendar scheduleCalendar, executions executionReader) (http.Handler, error) {
+func New(users map[string]UserConfig, names DeviceNames, dir string, api deviceAPI, schedules scheduleService, calendar scheduleCalendar, executions executionReader) (http.Handler, error) {
 	auth, err := newAuthenticator(users)
 	if err != nil {
 		return nil, err
 	}
-	return (&web{api: api, schedules: schedules, calendar: calendar, auth: auth, executions: executions}).handler(), nil
+	overrides, err := openNames(dir)
+	if err != nil {
+		return nil, fmt.Errorf("load device names: %w", err)
+	}
+	return (&web{overrides: overrides, names: names, api: api, schedules: schedules, calendar: calendar, auth: auth, executions: executions}).handler(), nil
 }
 
 type plugRow struct {
+	Heading heading
 	powerControl
 	Schedule scheduleForm
 }
@@ -92,6 +113,7 @@ func (app *web) handler() http.Handler {
 	protected.HandleFunc("GET /plugs/{id}", allowedDevice(device.Plug, app.state))
 	protected.HandleFunc("GET /plugs/{id}/info", allowedDevice(device.Plug, app.plugInfo))
 	for _, kind := range []device.Kind{device.Plug, device.Light} {
+		protected.HandleFunc("POST /"+string(kind)+"/{id}/name", allowedDevice(kind, func(w http.ResponseWriter, r *http.Request) { app.rename(w, r, kind) }))
 		path := powerPath(device.Ref{ID: "{id}", Kind: kind})
 		protected.HandleFunc("GET "+path, allowedDevice(kind, func(w http.ResponseWriter, r *http.Request) {
 			target := device.Ref{ID: r.PathValue("id"), Kind: kind}
@@ -129,7 +151,7 @@ func (app *web) index(w http.ResponseWriter, r *http.Request) {
 
 	user := currentUser(r)
 	data := struct {
-		Plugs    []string
+		Plugs    []heading
 		Lights   []scheduleForm
 		User     string
 		PlugErr  string
@@ -139,14 +161,17 @@ func (app *web) index(w http.ResponseWriter, r *http.Request) {
 		data.User = user.name
 	}
 	for _, id := range plugIDs {
-		if user.allows(device.Ref{ID: id, Kind: device.Plug}) {
-			data.Plugs = append(data.Plugs, id)
+		target := device.Ref{ID: id, Kind: device.Plug}
+		if user.allows(target) {
+			data.Plugs = append(data.Plugs, app.heading(r, target))
 		}
 	}
 	for _, id := range lightIDs {
 		target := device.Ref{ID: id, Kind: device.Light}
 		if user.allows(target) {
-			data.Lights = append(data.Lights, app.scheduleForm(target))
+			form := app.scheduleForm(target)
+			form.Heading = app.heading(r, target)
+			data.Lights = append(data.Lights, form)
 		}
 	}
 	render(w, "page", data)
@@ -155,6 +180,7 @@ func (app *web) index(w http.ResponseWriter, r *http.Request) {
 func (app *web) state(w http.ResponseWriter, r *http.Request) {
 	target := device.Ref{ID: r.PathValue("id"), Kind: device.Plug}
 	render(w, "plug", plugRow{
+		Heading:      app.heading(r, target),
 		powerControl: app.readPower(r.Context(), target),
 		Schedule:     app.scheduleForm(target),
 	})

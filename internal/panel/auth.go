@@ -20,12 +20,14 @@ const (
 
 // UserConfig defines a panel account and its permitted device IDs.
 type UserConfig struct {
+	Admin    bool     `json:"admin"`
 	Password string   `json:"password"`
 	Plugs    []string `json:"plugs"`
 	Lights   []string `json:"lights"`
 }
 
 type panelUser struct {
+	admin    bool
 	name     string
 	password string
 	devices  map[device.Ref]struct{}
@@ -62,7 +64,7 @@ func newAuthenticator(users map[string]UserConfig) (*authenticator, error) {
 		if settings.Password == "" {
 			return nil, fmt.Errorf("missing password for panel user %s", name)
 		}
-		user := &panelUser{name: name, password: settings.Password, devices: make(map[device.Ref]struct{})}
+		user := &panelUser{admin: settings.Admin, name: name, password: settings.Password, devices: make(map[device.Ref]struct{})}
 		for kind, ids := range map[device.Kind][]string{device.Plug: settings.Plugs, device.Light: settings.Lights} {
 			for _, id := range ids {
 				if !device.ValidID(id) {

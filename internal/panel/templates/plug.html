@@ -1,5 +1,5 @@
 {{define "plug"}}
-  <h2>{{.ID}}</h2>
+  {{template "heading" .Heading}}
   <div class="plug-controls">
     <div class="relay">{{template "power-control" .}}</div>
     {{template "schedule-panel" .Schedule}}

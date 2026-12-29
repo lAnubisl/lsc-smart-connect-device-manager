@@ -14,6 +14,7 @@ import (
 
 type scheduleForm struct {
 	device.Ref
+	Heading heading
 	scheduling.Rule
 	LastExecution string
 	Timezone      string
