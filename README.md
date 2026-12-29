@@ -50,6 +50,35 @@ go run ./cmd/plug-web -api-url http://127.0.0.1:8080
 Open `http://127.0.0.1:8081` to control power and set daily schedules for plugs
 and LED strips.
 Use the API host's LAN address or HTTPS URL when it runs on another machine.
+### Local device names
+
+Set `"admin": true` on a named account under `users` and restart the panel.
+Admins can select **Rename** on any plug or LED strip they have access to.
+Enter a name (up to 64 characters) and choose **Save**. **Restore default**
+or saving an empty name restores the configured name or device ID.
+Regular users and anonymous sessions cannot edit names.
+
+Changes apply immediately and appear for other users on refresh. The panel
+stores overrides in `<schedule_dir>/panel/device-names.json`. Include this
+file in backups. The main configuration can remain read-only.
+
+To supply defaults, add an optional `device_names` field to the top-level object in `plug-web.json` and restart the panel.
+Use the exact device IDs shown on the cards. For example:
+
+```json
+{
+  "device_names": {
+    "plugs": { "plug1": "Coffee machine" },
+    "lights": { "strip1": "Kitchen lights" }
+  }
+}
+```
+
+Names apply to all panel users. Missing or blank names show the original ID.
+API requests, permissions and schedules still use the original IDs.
+
+### Configuration file
+
 For file-based configuration, create `plug-web.json` in the repository root:
 
 ```json
@@ -75,7 +104,7 @@ to that device type. For example:
 ```json
 {
   "users": {
-    "demo_user": { "password": "<choose a password>", "plugs": ["demo_plug"], "lights": ["demo_light"] }
+    "demo_user": { "admin": false, "password": "<choose a password>", "plugs": ["demo_plug"], "lights": ["demo_light"] }
   }
 }
 ```
