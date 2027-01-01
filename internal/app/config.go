@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+	// Embed the IANA timezone database for timezone lookups without OS tzdata.
 	_ "time/tzdata"
 )
 
