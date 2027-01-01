@@ -34,7 +34,7 @@ func serve(ctx context.Context, server *http.Server, listener net.Listener, runS
 	case serveErr = <-serverDone:
 	}
 	cancelSchedules()
-	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancelShutdown()
 	shutdownErr := server.Shutdown(shutdownCtx)
 	if shutdownErr != nil {
