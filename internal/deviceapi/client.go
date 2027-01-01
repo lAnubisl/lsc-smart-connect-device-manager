@@ -32,6 +32,8 @@ const Timeout = 125 * time.Second
 const (
 	apiMaxRetries = 2
 	apiRetryDelay = time.Second
+	plugsPath     = "plugs/"
+	statePath     = "/state"
 )
 
 type relayState struct {
@@ -126,7 +128,7 @@ func (a *Client) PlugState(ctx context.Context, id string) (PlugState, error) {
 	if err := (device.Ref{ID: id, Kind: device.Plug}).Validate(); err != nil {
 		return state, err
 	}
-	err := a.request(ctx, http.MethodGet, "plugs/"+id+"/state", nil, &state)
+	err := a.request(ctx, http.MethodGet, plugsPath+id+statePath, nil, &state)
 	return state, err
 }
 
@@ -136,7 +138,7 @@ func (a *Client) PlugSettings(ctx context.Context, id string) (PlugSettings, err
 	if err := (device.Ref{ID: id, Kind: device.Plug}).Validate(); err != nil {
 		return settings, err
 	}
-	err := a.request(ctx, http.MethodGet, "plugs/"+id+"/settings", nil, &settings)
+	err := a.request(ctx, http.MethodGet, plugsPath+id+"/settings", nil, &settings)
 	return settings, err
 }
 
@@ -150,14 +152,14 @@ func (a *Client) ReadPower(ctx context.Context, target device.Ref) (*bool, error
 		return state.RelayOn, err
 	}
 	var state lightPowerState
-	err := a.request(ctx, http.MethodGet, "lights/"+target.ID+"/state", nil, &state)
+	err := a.request(ctx, http.MethodGet, "lights/"+target.ID+statePath, nil, &state)
 	return state.On, err
 }
 
 func (a *Client) setRelay(ctx context.Context, id string, on bool) error {
 	body := strings.NewReader(`{"on":` + strconv.FormatBool(on) + `}`)
 	var state relayState
-	if err := a.request(ctx, http.MethodPut, "plugs/"+id+"/relay", body, &state); err != nil {
+	if err := a.request(ctx, http.MethodPut, plugsPath+id+"/relay", body, &state); err != nil {
 		return err
 	}
 	if state.Result != "confirmed" || state.RelayOn == nil || *state.RelayOn != on {
@@ -176,7 +178,7 @@ func (a *Client) SetPower(ctx context.Context, target device.Ref, on bool) error
 	}
 	body := strings.NewReader(`{"on":` + strconv.FormatBool(on) + `}`)
 	var state lightPowerState
-	if err := a.request(ctx, http.MethodPatch, "lights/"+target.ID+"/state", body, &state); err != nil {
+	if err := a.request(ctx, http.MethodPatch, "lights/"+target.ID+statePath, body, &state); err != nil {
 		return err
 	}
 	if state.Result != "confirmed" || state.On == nil || *state.On != on {
