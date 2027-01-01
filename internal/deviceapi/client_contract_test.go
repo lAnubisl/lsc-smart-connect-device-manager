@@ -13,38 +13,49 @@ import (
 
 func TestSetPowerConfirmation(t *testing.T) {
 	for _, kind := range []device.Kind{device.Plug, device.Light} {
-		field, method, path := "relay_on", http.MethodPut, "/plugs/desk/relay"
-		if kind == device.Light {
-			field, method, path = "on", http.MethodPatch, "/lights/desk/state"
+		testPowerConfirmationKind(t, kind)
+	}
+}
+
+type powerConfirmationCase struct {
+	name, response string
+	wantErr        bool
+}
+
+func testPowerConfirmationKind(t *testing.T, kind device.Kind) {
+	field, method, path := "relay_on", http.MethodPut, "/plugs/desk/relay"
+	if kind == device.Light {
+		field, method, path = "on", http.MethodPatch, "/lights/desk/state"
+	}
+	cases := []powerConfirmationCase{
+		{"confirmed", fmt.Sprintf(`{"%s":true,"result":"confirmed"}`, field), false},
+		{"wrong state", fmt.Sprintf(`{"%s":false,"result":"confirmed"}`, field), true},
+		{"missing state", `{"result":"confirmed"}`, true},
+		{"unconfirmed", fmt.Sprintf(`{"%s":true,"result":"pending"}`, field), true},
+	}
+	for _, tc := range cases {
+		t.Run(string(kind)+"/"+tc.name, func(t *testing.T) {
+			testPowerConfirmationCase(t, kind, method, path, tc)
+		})
+	}
+}
+
+func testPowerConfirmationCase(t *testing.T, kind device.Kind, method, path string, tc powerConfirmationCase) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || string(body) != `{"on":true}` || r.Method != method || r.URL.Path != path {
+			t.Errorf("unexpected power request: %s %s, body %q, error %v", r.Method, r.URL.Path, body, err)
 		}
-		for _, tc := range []struct {
-			name, response string
-			wantErr        bool
-		}{
-			{"confirmed", fmt.Sprintf(`{"%s":true,"result":"confirmed"}`, field), false},
-			{"wrong state", fmt.Sprintf(`{"%s":false,"result":"confirmed"}`, field), true},
-			{"missing state", `{"result":"confirmed"}`, true},
-			{"unconfirmed", fmt.Sprintf(`{"%s":true,"result":"pending"}`, field), true},
-		} {
-			t.Run(string(kind)+"/"+tc.name, func(t *testing.T) {
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					body, err := io.ReadAll(r.Body)
-					if err != nil || string(body) != `{"on":true}` || r.Method != method || r.URL.Path != path {
-						t.Errorf("unexpected power request: %s %s, body %q, error %v", r.Method, r.URL.Path, body, err)
-					}
-					fmt.Fprint(w, tc.response)
-				}))
-				defer server.Close()
-				client, err := deviceapi.New(server.URL, "")
-				if err != nil {
-					t.Fatal(err)
-				}
-				err = client.SetPower(t.Context(), device.Ref{ID: "desk", Kind: kind}, true)
-				if (err != nil) != tc.wantErr {
-					t.Fatalf("SetPower error = %v, want error %t", err, tc.wantErr)
-				}
-			})
-		}
+		fmt.Fprint(w, tc.response)
+	}))
+	defer server.Close()
+	client, err := deviceapi.New(server.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = client.SetPower(t.Context(), device.Ref{ID: "desk", Kind: kind}, true)
+	if (err != nil) != tc.wantErr {
+		t.Fatalf("SetPower error = %v, want error %t", err, tc.wantErr)
 	}
 }
 
