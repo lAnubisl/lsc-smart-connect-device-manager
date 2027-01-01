@@ -68,7 +68,7 @@ func TestPanelUserAccess(t *testing.T) {
 	}
 	login := request("POST", "/login", url.Values{"username": {"demo_user"}, "password": {password}}, nil)
 	cookies := login.Result().Cookies()
-	if login.Code != 303 || len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
+	if login.Code != 303 || len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("login did not issue the expected session cookie: %d", login.Code)
 	}
 	cookie := cookies[0]

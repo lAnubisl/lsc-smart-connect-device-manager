@@ -170,7 +170,7 @@ func (a *authenticator) login(w http.ResponseWriter, r *http.Request) {
 	}
 	a.sessions[token] = panelSession{user: user, expires: now.Add(sessionLifetime)}
 	a.mu.Unlock()
-	setSessionCookie(w, r, token, int(sessionLifetime/time.Second))
+	setSessionCookie(w, token, int(sessionLifetime/time.Second))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -180,14 +180,14 @@ func (a *authenticator) logout(w http.ResponseWriter, r *http.Request) {
 		delete(a.sessions, cookie.Value)
 		a.mu.Unlock()
 	}
-	setSessionCookie(w, r, "", -1)
+	setSessionCookie(w, "", -1)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
+func setSessionCookie(w http.ResponseWriter, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: value, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
 	})
 }
 
