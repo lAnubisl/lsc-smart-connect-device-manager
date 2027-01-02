@@ -20,9 +20,11 @@ const (
 
 // Rule describes the daily on and off actions for a device.
 type Rule struct {
-	OnMode  string `json:"on_mode"`
-	OnTime  string `json:"on_time,omitempty"`
-	OffTime string `json:"off_time,omitempty"`
+	Sensor          string `json:"sensor,omitempty"`
+	RequirePresence bool   `json:"require_presence,omitempty"`
+	OnMode          string `json:"on_mode"`
+	OnTime          string `json:"on_time,omitempty"`
+	OffTime         string `json:"off_time,omitempty"`
 }
 
 // HasActions reports whether the rule contains any actions.
@@ -32,6 +34,14 @@ func (s Rule) HasActions() bool {
 
 // Validate checks the turn-on mode and fixed time formats.
 func (s Rule) Validate() error {
+	if s.RequirePresence {
+		if s.Sensor == "" {
+			return errors.New("Choose a presence sensor.")
+		}
+		if s.OnMode == OnModeNone || s.OffTime == "" {
+			return errors.New("Presence requires an on time or sunset and an off time.")
+		}
+	}
 	switch s.OnMode {
 	case OnModeTime:
 		if !validClock(s.OnTime) {

@@ -152,7 +152,7 @@ Rules are kept in memory and saved as one JSON file per device under
 `plug-web-schedules/`, next to the config file or in the working directory when
 started without one. Set `schedule_dir` to use another directory. Relative
 paths are resolved from the config file's directory. The panel reloads the files
-at startup. It records each
+at startup. For ordinary schedules it records each
 attempt on disk before sending the power command. It skips missed minutes and
 logs failures without automatically repeating commands. The schedule editor shows the
 latest execution status observed during the current process lifetime when the page
@@ -160,7 +160,65 @@ or schedule form is refreshed. Persistence failures, recorded attempts, API
 confirmations, and unconfirmed commands are distinct statuses. Detailed errors
 remain in server logs; execution statuses are kept in memory and reset on restart.
 
-### Schedule delivery guarantees
+### Shelly Presence Gen4
+
+#### Webhook setup
+
+1. Deploy the updated manager and sign in with a panel account with `admin: true`.
+   Open **Presence sensors** at `/sensors`. A panel bound to a LAN IP uses
+   its existing port for `POST /presence`. No Shelly password is needed.
+2. Enter a unique name, the sensor IP (for display) and the zone ID (usually
+   200). Select **Add and generate script**. Copy the complete personalized
+   script immediately. It contains a private bearer token shown only once.
+3. In the sensor web interface, open **Scripts**, create a new script, paste
+   the code, save, run and enable automatic startup. Use one script per zone.
+   Leave Shelly authentication enabled. No separate Shelly action is needed.
+4. Check **Present** and **Empty** on the sensor page. The script sends the
+   current reading at startup and on changes. It repeats positive readings
+   every 15 seconds and negative readings every 5 minutes. Failed sends retry
+   after 5 seconds. The manager expires presence after 45 seconds without
+   confirmation and marks the sensor offline after 6 minutes without any report.
+5. Return to **Devices**, choose the sensor in a daily schedule and enable
+   **Require presence during schedule**. Test arrival, departure, a schedule
+   boundary and a stopped script. A paused schedule leaves manual power alone.
+
+Only the token digest is stored in `<schedule_dir>/panel/presence.json`.
+Back up this file with the schedules. **Replace token** invalidates the old
+script and clears the reading. After restart the manager waits for fresh
+readings. Keep HTTP on a trusted LAN since it does not encrypt the token.
+If the panel only listens on loopback, set `"presence_listen": "192.168.1.10:8082"`
+to an actual private IP and free port on the manager host for a dedicated
+webhook listener. Only allow sensor traffic to that listener.
+
+#### Optional polling for sensors with authentication disabled
+
+Add named sensors to `plug-web.json` and restart the panel. Use a local URL
+reachable from the panel without authentication. The default zone is 200.
+Use a different zone ID for a specific area of the room.
+
+```json
+{
+  "presence_sensors": {
+    "Living room": {"url": "http://192.168.1.50", "zone": 200}
+  }
+}
+```
+
+In a plug or LED strip schedule, select the sensor, check **Require presence
+during schedule**, set a start time or sunset and an off time, then save.
+The window includes the start and excludes the stop. It can span midnight.
+Equal times keep the device off.
+
+The panel checks power at startup, on presence changes and every 10 seconds.
+For polling sensors inside the window it
+reads [PresenceZone.GetStatus](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/PresenceZone/)
+once per shared polling sensor per cycle. Only a positive reading inside the window
+permits power. Outside the window, or if the sensor is missing or unreachable,
+the panel requests off. It corrects manual overrides and retries mismatches on
+the next cycle without recording minute-based attempts. Pause the schedule
+to leave power under manual control.
+
+### Schedule delivery guarantees for ordinary schedules
 
 Each due action is claimed by recording its local date and minute before its
 command is dispatched. A recorded attempt does **not** prove that the API received

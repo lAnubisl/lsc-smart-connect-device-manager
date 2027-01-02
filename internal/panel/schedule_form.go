@@ -9,7 +9,7 @@ import (
 // parseScheduleRule translates current and legacy browser forms. Validation is
 // owned by the scheduling service, so invalid input can be redisplayed unchanged.
 func parseScheduleRule(values url.Values) scheduling.Rule {
-	rule := scheduling.Rule{OffTime: values.Get("off_time")}
+	rule := scheduling.Rule{Sensor: values.Get("sensor"), RequirePresence: values.Get("require_presence") == "true", OffTime: values.Get("off_time")}
 	onTime := values.Get("on_time")
 	switch {
 	case values.Has("on_mode"):

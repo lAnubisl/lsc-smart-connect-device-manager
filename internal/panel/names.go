@@ -52,11 +52,20 @@ func (s *nameStore) save(key, name string) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(s.path)
+	if err = writePanelFile(s.path, data); err != nil {
+		return err
+	}
+	s.overrides = next
+	return nil
+}
+
+func writePanelFile(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	var err error
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".names-*")
+	f, err := os.CreateTemp(dir, ".panel-*")
 	if err != nil {
 		return err
 	}
@@ -69,10 +78,9 @@ func (s *nameStore) save(key, name string) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err = os.Rename(f.Name(), s.path); err != nil {
+	if err = os.Rename(f.Name(), path); err != nil {
 		return err
 	}
-	s.overrides = next
 	return nil
 }
 

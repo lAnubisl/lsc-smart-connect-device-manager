@@ -15,17 +15,19 @@ import (
 )
 
 type webConfig struct {
-	DeviceNames panel.DeviceNames           `json:"device_names"`
-	APIURL      string                      `json:"api_url"`
-	APIToken    string                      `json:"api_token"`
-	ListenHost  string                      `json:"listen_host"`
-	Users       map[string]panel.UserConfig `json:"users"`
-	Port        int                         `json:"port"`
-	Timezone    string                      `json:"timezone"`
-	Latitude    *float64                    `json:"latitude"`
-	Longitude   *float64                    `json:"longitude"`
-	ScheduleDir string                      `json:"schedule_dir"`
-	CheckConfig bool                        `json:"-"`
+	PresenceListen string                      `json:"presence_listen"`
+	Sensors        map[string]shellySensor     `json:"presence_sensors"`
+	DeviceNames    panel.DeviceNames           `json:"device_names"`
+	APIURL         string                      `json:"api_url"`
+	APIToken       string                      `json:"api_token"`
+	ListenHost     string                      `json:"listen_host"`
+	Users          map[string]panel.UserConfig `json:"users"`
+	Port           int                         `json:"port"`
+	Timezone       string                      `json:"timezone"`
+	Latitude       *float64                    `json:"latitude"`
+	Longitude      *float64                    `json:"longitude"`
+	ScheduleDir    string                      `json:"schedule_dir"`
+	CheckConfig    bool                        `json:"-"`
 
 	location *time.Location
 }
@@ -87,6 +89,17 @@ func decodeConfig(reader io.Reader, defaults webConfig) (webConfig, error) {
 }
 
 func validateConfig(cfg webConfig) error {
+	if cfg.PresenceListen != "" {
+		addr, err := netip.ParseAddrPort(cfg.PresenceListen)
+		if err != nil || addr.Port() == 0 || !addr.Addr().IsPrivate() {
+			return errors.New("presence_listen requires a private LAN IP and port")
+		}
+	}
+	for name, sensor := range cfg.Sensors {
+		if !sensor.valid(name) {
+			return errors.New("invalid presence_sensors name, URL or zone")
+		}
+	}
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return errors.New("port must be between 1 and 65535")
 	}

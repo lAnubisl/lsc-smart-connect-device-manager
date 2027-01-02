@@ -14,6 +14,7 @@
   <main>
     <header class="panel-header">
       <h1>Smart Device Control</h1>
+      {{if .ManageSensors}}<a href="/sensors">Presence sensors</a>{{end}}
       {{if .User}}
         <form class="account" method="post" action="/logout">
           <span class="hint">{{.User}}</span><button type="submit">Sign out</button>

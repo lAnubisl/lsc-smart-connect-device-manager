@@ -2,9 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
+	"net/netip"
+	"slices"
 
 	"lsc-smart-connect-device-manager/internal/deviceapi"
 	"lsc-smart-connect-device-manager/internal/panel"
@@ -35,7 +39,30 @@ func Run(ctx context.Context, args []string) error {
 	service := scheduling.NewService(store, calendar, api)
 	status := &scheduling.ExecutionStatus{}
 	runner := scheduling.NewRunner(store, calendar, api, scheduleReporter{status: status})
-	handler, err := panel.New(cfg.Users, cfg.DeviceNames, cfg.ScheduleDir, api, service, calendar, status)
+	address := cfg.PresenceListen
+	if address == "" && !netip.MustParseAddr(cfg.ListenHost).IsLoopback() {
+		address = netip.AddrPortFrom(netip.MustParseAddr(cfg.ListenHost), uint16(cfg.Port)).String()
+	}
+	hooks, err := panel.OpenSensors(cfg.ScheduleDir, address)
+	if err != nil {
+		return fmt.Errorf("load sensors: %w", err)
+	}
+	for name := range cfg.Sensors {
+		if _, ok := hooks.Present(name); ok {
+			return fmt.Errorf("duplicate presence sensor %q", name)
+		}
+	}
+	runner.ConfigurePresence(store, api, func(ctx context.Context, name string) (bool, error) {
+		if present, ok := hooks.Present(name); ok {
+			return present, nil
+		}
+		sensor, ok := cfg.Sensors[name]
+		if !ok {
+			return false, fmt.Errorf("unknown presence sensor %q", name)
+		}
+		return sensor.present(ctx)
+	}, hooks.Changes())
+	handler, err := panel.New(cfg.Users, cfg.DeviceNames, cfg.ScheduleDir, api, service, calendar, status, hooks, slices.Sorted(maps.Keys(cfg.Sensors))...)
 	if err != nil {
 		return err
 	}
@@ -48,5 +75,26 @@ func Run(ctx context.Context, args []string) error {
 		return err
 	}
 	log.Printf("plug-web: http://%s", server.Addr)
-	return serve(ctx, server, listener, runner.Run)
+	if cfg.PresenceListen == "" || cfg.PresenceListen == server.Addr {
+		return serve(ctx, server, listener, runner.Run)
+	}
+	addr := netip.MustParseAddrPort(cfg.PresenceListen)
+	webhook := panel.NewServer(addr.Addr().String(), int(addr.Port()), hooks.Handler())
+	incoming, err := net.Listen("tcp", webhook.Addr)
+	if err != nil {
+		listener.Close()
+		return fmt.Errorf("presence listener: %w", err)
+	}
+	log.Printf("presence webhook: http://%s/presence", webhook.Addr)
+	shared, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		err := serve(shared, webhook, incoming, func(ctx context.Context) { <-ctx.Done() })
+		cancel()
+		done <- err
+	}()
+	err = serve(shared, server, listener, runner.Run)
+	cancel()
+	return errors.Join(err, <-done)
 }

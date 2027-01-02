@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"time"
 
 	"lsc-smart-connect-device-manager/internal/device"
@@ -13,6 +14,7 @@ import (
 )
 
 type scheduleForm struct {
+	Sensors []string
 	device.Ref
 	Heading heading
 	scheduling.Rule
@@ -40,8 +42,8 @@ func (form scheduleForm) DOMID() string {
 func (app *web) scheduleForm(target device.Ref) scheduleForm {
 	stored := app.schedules.Get(target)
 	form := scheduleForm{
-		LastExecution: app.lastExecution(target),
-		Ref:           target, Rule: stored.Rule, Timezone: app.calendar.Location().String(),
+		Sensors: app.sensorNames(), LastExecution: app.lastExecution(target),
+		Ref: target, Rule: stored.Rule, Timezone: app.calendar.Location().String(),
 		SunsetReady: app.calendar.SunsetReady(),
 		HasSchedule: stored.HasActions(),
 		Complete:    stored.OnMode != scheduling.OnModeNone && stored.OffTime != "",
@@ -62,7 +64,12 @@ func (app *web) saveSchedule(w http.ResponseWriter, r *http.Request, target devi
 	rule := parseScheduleRule(r.PostForm)
 	form := app.scheduleForm(target)
 	form.Rule = rule
-	err := app.schedules.Save(r.Context(), target, rule)
+	var err error
+	if rule.Sensor != "" && !slices.Contains(form.Sensors, rule.Sensor) {
+		err = errors.New("Choose a configured presence sensor.")
+	} else {
+		err = app.schedules.Save(r.Context(), target, rule)
+	}
 	form.Error = scheduleError(target, err)
 	if form.Error == "" {
 		form = app.scheduleForm(target)

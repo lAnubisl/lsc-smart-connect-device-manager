@@ -99,6 +99,9 @@ func (s *Store) ClaimDue(local time.Time, atSunset bool) Claims {
 	defer s.mu.Unlock()
 	var claims Claims
 	for target, entry := range s.entries {
+		if entry.RequirePresence {
+			continue
+		}
 		updated, on, due := evaluate(entry, local, atSunset)
 		if !due {
 			continue

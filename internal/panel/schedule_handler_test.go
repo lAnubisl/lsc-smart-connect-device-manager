@@ -55,3 +55,31 @@ func TestScheduleHandlerPreservesSubmittedRuleOnFailure(t *testing.T) {
 		t.Fatalf("failed save changed stored state or unexpected status/calls: %d %d %+v", res.Code, calls, service.entry)
 	}
 }
+
+func TestPresenceEditor(t *testing.T) {
+	for _, kind := range []device.Kind{device.Light, device.Plug} {
+		service := &scheduleServiceFake{}
+		service.save = func(_ context.Context, target device.Ref, rule scheduling.Rule) error {
+			if rule.Sensor != "Hall" || !rule.RequirePresence {
+				t.Fatalf("unexpected rule %+v", rule)
+			}
+			service.entry = scheduling.Entry{Target: target, Rule: rule}
+			return nil
+		}
+		handler := (&web{sensors: []string{"Hall"}, schedules: service, calendar: calendarFake{}, auth: &authenticator{}}).handler()
+		for _, sensor := range []string{"Hall", "Unknown"} {
+			req := httptest.NewRequest(http.MethodPost, "/"+string(kind)+"/desk/schedule", strings.NewReader("on_time=18:00&off_time=23:00&require_presence=true&sensor="+sensor))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			body := res.Body.String()
+			if sensor == "Hall" {
+				if !strings.Contains(body, `value="Hall" selected`) || !strings.Contains(body, `name="require_presence" value="true" checked`) {
+					t.Fatal(body)
+				}
+			} else if !strings.Contains(body, "Choose a configured presence sensor.") {
+				t.Fatal(body)
+			}
+		}
+	}
+}

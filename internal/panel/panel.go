@@ -64,6 +64,8 @@ func displayName(names map[string]string, id string) string {
 }
 
 type web struct {
+	hooks      *Sensors
+	sensors    []string
 	overrides  *nameStore
 	names      DeviceNames
 	api        deviceAPI
@@ -74,7 +76,7 @@ type web struct {
 }
 
 // New constructs the panel using dependencies supplied by the application.
-func New(users map[string]UserConfig, names DeviceNames, dir string, api deviceAPI, schedules scheduleService, calendar scheduleCalendar, executions executionReader) (http.Handler, error) {
+func New(users map[string]UserConfig, names DeviceNames, dir string, api deviceAPI, schedules scheduleService, calendar scheduleCalendar, executions executionReader, hooks *Sensors, sensors ...string) (http.Handler, error) {
 	auth, err := newAuthenticator(users)
 	if err != nil {
 		return nil, err
@@ -83,7 +85,7 @@ func New(users map[string]UserConfig, names DeviceNames, dir string, api deviceA
 	if err != nil {
 		return nil, fmt.Errorf("load device names: %w", err)
 	}
-	return (&web{overrides: overrides, names: names, api: api, schedules: schedules, calendar: calendar, auth: auth, executions: executions}).handler(), nil
+	return (&web{hooks: hooks, sensors: sensors, overrides: overrides, names: names, api: api, schedules: schedules, calendar: calendar, auth: auth, executions: executions}).handler(), nil
 }
 
 type plugRow struct {
@@ -108,6 +110,11 @@ func (control powerControl) PowerPath() string {
 
 func (app *web) handler() http.Handler {
 	protected := http.NewServeMux()
+	if app.hooks != nil {
+		protected.HandleFunc("GET /sensors", app.manageSensors)
+		protected.HandleFunc("POST /sensors", app.manageSensors)
+		protected.HandleFunc("GET /sensors/status", app.manageSensors)
+	}
 	protected.HandleFunc("GET /{$}", app.index)
 	protected.HandleFunc("POST /logout", app.auth.logout)
 	protected.HandleFunc("GET /plugs/{id}", allowedDevice(device.Plug, app.state))
@@ -132,6 +139,9 @@ func (app *web) handler() http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	if app.hooks != nil && app.hooks.address != "" {
+		mux.HandleFunc("POST /presence", app.hooks.receive)
+	}
 	mux.HandleFunc("GET /login", app.auth.loginPage)
 	mux.HandleFunc("POST /login", app.auth.login)
 	mux.HandleFunc("/", app.auth.protect(protected))
@@ -151,12 +161,13 @@ func (app *web) index(w http.ResponseWriter, r *http.Request) {
 
 	user := currentUser(r)
 	data := struct {
-		Plugs    []heading
-		Lights   []scheduleForm
-		User     string
-		PlugErr  string
-		LightErr string
-	}{PlugErr: apiError("list plugs", plugErr), LightErr: apiError("list lights", lightErr)}
+		ManageSensors bool
+		Plugs         []heading
+		Lights        []scheduleForm
+		User          string
+		PlugErr       string
+		LightErr      string
+	}{ManageSensors: app.hooks != nil && canManageSensors(r), PlugErr: apiError("list plugs", plugErr), LightErr: apiError("list lights", lightErr)}
 	if user != nil {
 		data.User = user.name
 	}

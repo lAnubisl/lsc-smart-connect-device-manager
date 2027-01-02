@@ -1,0 +1,41 @@
+{{define "sensors"}}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presence sensors</title><link rel="stylesheet" href="/panel.css">
+<script src="/htmx.min.js" defer></script>
+</head><body><main>
+<header class="panel-header"><h1>Presence sensors</h1><a href="/">Devices</a></header>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Script}}
+<article><h2>Install on Shelly</h2>
+<p>Copy this private script now. It is shown only once. In Shelly, open Scripts, create a script, paste, save, run and enable startup.</p>
+<textarea aria-label="Private Shelly script" rows="12" readonly spellcheck="false">{{.Script}}</textarea>
+<a href="/sensors">Done</a></article>
+{{end}}
+{{if .Address}}
+<p class="hint">Listening on {{.Address}}. Presence expires after 45 seconds. Empty rooms report every 5 minutes.</p>
+<section hx-get="/sensors/status" hx-trigger="every 5s" hx-swap="innerHTML">{{template "sensor-status" .Rows}}</section>
+<article><h2>Add Shelly Presence Gen4</h2>
+<form class="login-form" method="post" action="/sensors">
+<label>Name<input name="name" required maxlength="100" placeholder="Living room"></label>
+<label>Sensor IP (for reference)<input name="ip" required placeholder="192.168.100.226"></label>
+<label>Zone ID<input type="number" name="zone" required value="200" min="200" max="299"></label>
+<button>Add and generate script</button>
+</form></article>
+{{range .Rows}}
+<details><summary>Replace token for {{.Name}}</summary>
+<form method="post" action="/sensors"><input type="hidden" name="name" value="{{.Name}}">
+<p>The current script will stop working. Install the replacement immediately.</p>
+<button name="action" value="rotate">Invalidate token and generate script</button></form></details>
+{{end}}
+{{else}}
+<p>Set <code>presence_listen</code> in plug-web.json to this server's LAN IP and port, then restart the panel. Example: <code>"192.168.100.253:8082"</code>.</p>
+{{end}}
+</main></body></html>
+{{end}}
+
+{{define "sensor-status"}}
+{{range .}}<article><h2>{{.Name}}</h2><p>{{.IP}} &middot; Zone {{.Zone}}</p>
+<strong>{{.State}}</strong><div class="hint">Last signal: {{.Last}}</div></article>{{end}}
+{{end}}

@@ -31,6 +31,7 @@ type EvaluationCalendar interface {
 
 // Runner owns the minute loop and dispatch, independently of schedule editing.
 type Runner struct {
+	presence *presenceController
 	store    DueStore
 	calendar EvaluationCalendar
 	api      PowerSetter
@@ -62,6 +63,9 @@ func (r *Runner) Due(now time.Time) []Event {
 func (r *Runner) Run(ctx context.Context) {
 	var pending sync.WaitGroup
 	defer pending.Wait()
+	if r.presence != nil {
+		pending.Go(func() { r.watchPresence(ctx) })
+	}
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {

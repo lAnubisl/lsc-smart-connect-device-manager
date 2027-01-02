@@ -46,6 +46,18 @@
         </div>
         <label class="time-field">Off time <input type="time" name="off_time" value="{{.OffTime}}"></label>
         <span class="hint">Leave the off time blank to disable automatic turn-off.</span>
+        {{if or .Sensors .Sensor}}
+          <label class="time-field">Shelly Presence Gen4
+            <select name="sensor">
+              <option value="">Choose a sensor</option>
+              {{range .Sensors}}<option value="{{.}}" {{if eq . $.Sensor}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          <label><input type="checkbox" name="require_presence" value="true" {{if .RequirePresence}}checked{{end}}> Require presence during schedule</label>
+          <span class="hint">Set both on and off times. The device turns off when presence is lost or the sensor is unavailable.</span>
+        {{else}}
+          <span class="hint">Add a Shelly Presence Gen4 under Presence sensors to enable presence control.</span>
+        {{end}}
       </fieldset>
     </form>
     <div class="schedule-actions">
