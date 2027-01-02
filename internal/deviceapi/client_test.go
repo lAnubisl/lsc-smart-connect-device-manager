@@ -13,7 +13,7 @@ import (
 )
 
 func TestAPIRequestRetries(t *testing.T) {
-	for _, tc := range []struct {
+	cases := []struct {
 		name     string
 		statuses []int
 		wantErr  error
@@ -24,49 +24,73 @@ func TestAPIRequestRetries(t *testing.T) {
 		{name: "exhausted", statuses: []int{502, 502, 502}, wantErr: apiStatusError(502)},
 		{name: "other error", statuses: []int{503}, wantErr: apiStatusError(503)},
 		{name: "retry then other error", statuses: []int{502, 404}, wantErr: apiStatusError(404)},
-	} {
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var attempts []time.Time
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				payload, err := io.ReadAll(r.Body)
-				if err != nil || string(payload) != `{"on":true}` ||
-					r.Method != http.MethodPatch || r.URL.Path != "/lights/strip/state" ||
-					r.Header.Get("Authorization") != "Bearer test-token" ||
-					r.Header.Get("Content-Type") != "application/json" {
-					t.Errorf("request was not preserved: %s %s, headers %v, body %q, error %v", r.Method, r.URL.Path, r.Header, payload, err)
-				}
-				attempts = append(attempts, time.Now())
-				status := http.StatusInternalServerError
-				if len(attempts) <= len(tc.statuses) {
-					status = tc.statuses[len(attempts)-1]
-				}
-				w.WriteHeader(status)
-				fmt.Fprint(w, `{"on":true,"result":"confirmed"}`)
-			}))
-			defer server.Close()
-			api, err := New(server.URL, "test-token")
-			if err != nil {
-				t.Fatal(err)
-			}
-			var state lightPowerState
-			err = api.request(context.Background(), http.MethodPatch, "lights/strip/state", strings.NewReader(`{"on":true}`), &state)
-			server.Close() // Wait for handlers before inspecting their recorded attempts.
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("error = %v, want %v", err, tc.wantErr)
-			}
-			if len(attempts) != len(tc.statuses) {
-				t.Fatalf("attempts = %d, want %d", len(attempts), len(tc.statuses))
-			}
-			for i := 1; i < len(attempts); i++ {
-				if delay := attempts[i].Sub(attempts[i-1]); delay < time.Second<<uint(i-1) {
-					t.Errorf("retry %d waited only %s", i, delay)
-				}
-			}
-			if err == nil && (state.On == nil || !*state.On || state.Result != "confirmed") {
-				t.Fatalf("unexpected response: %+v", state)
-			}
+			testAPIRequestRetry(t, tc.statuses, tc.wantErr)
 		})
+	}
+}
+
+func testAPIRequestRetry(t *testing.T, statuses []int, wantErr error) {
+	t.Parallel()
+	var attempts []time.Time
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assertPreservedRetryRequest(t, r)
+		attempts = append(attempts, time.Now())
+		status := retryStatus(statuses, len(attempts))
+		w.WriteHeader(status)
+		fmt.Fprint(w, `{"on":true,"result":"confirmed"}`)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state lightPowerState
+	err = api.request(context.Background(), http.MethodPatch, "lights/strip/state", strings.NewReader(`{"on":true}`), &state)
+	server.Close()
+	assertRetryResult(t, err, wantErr, statuses, attempts, state)
+}
+
+func assertPreservedRetryRequest(t *testing.T, r *http.Request) {
+	payload, err := io.ReadAll(r.Body)
+	valid := err == nil &&
+		string(payload) == `{"on":true}` &&
+		r.Method == http.MethodPatch &&
+		r.URL.Path == "/lights/strip/state" &&
+		r.Header.Get("Authorization") == "Bearer test-token" &&
+		r.Header.Get("Content-Type") == "application/json"
+	if !valid {
+		t.Errorf("request was not preserved: %s %s, headers %v, body %q, error %v", r.Method, r.URL.Path, r.Header, payload, err)
+	}
+}
+
+func retryStatus(statuses []int, attempt int) int {
+	if attempt <= len(statuses) {
+		return statuses[attempt-1]
+	}
+	return http.StatusInternalServerError
+}
+
+func assertRetryResult(t *testing.T, err, wantErr error, statuses []int, attempts []time.Time, state lightPowerState) {
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("error = %v, want %v", err, wantErr)
+	}
+	if len(attempts) != len(statuses) {
+		t.Fatalf("attempts = %d, want %d", len(attempts), len(statuses))
+	}
+	assertRetryDelays(t, attempts)
+	if err == nil && (state.On == nil || !*state.On || state.Result != "confirmed") {
+		t.Fatalf("unexpected response: %+v", state)
+	}
+}
+
+func assertRetryDelays(t *testing.T, attempts []time.Time) {
+	for i := 1; i < len(attempts); i++ {
+		if delay := attempts[i].Sub(attempts[i-1]); delay < time.Second<<uint(i-1) {
+			t.Errorf("retry %d waited only %s", i, delay)
+		}
 	}
 }
 
